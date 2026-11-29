@@ -1,0 +1,36 @@
+// Second router: Server Internet
+const serverInternetRouter = express.Router();
+
+// Check internet status
+serverInternetRouter.get("/status", (req, res) => {
+    https.get("https://www.google.com", (resp) => {
+        res.send("✅ Internet connection is active.");
+    }).on("error", () => {
+        res.send("❌ No internet connection.");
+    });
+});
+
+// Show LAN and Public IP
+serverInternetRouter.get("/ip", async (req, res) => {
+    const lanIP = getLanIP();
+    const publicIP = await getPublicIP();
+    res.send(`LAN IP: ${lanIP} | Public IP: ${publicIP}`);
+});
+
+// Ping test
+serverInternetRouter.get("/ping", (req, res) => {
+    const target = req.query.target || "google.com";
+    const pingProcess = spawn(os.platform() === "win32" ? "ping" : "ping", [target as string]);
+    let output = "";
+
+    pingProcess.stdout.on("data", (data) => {
+        output += data.toString();
+    });
+
+    pingProcess.on("close", () => {
+        res.send(`<pre>${output}</pre>`);
+    });
+});
+
+// Mount the router
+app.use("/server-internet", serverInternetRouter);
