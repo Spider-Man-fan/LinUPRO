@@ -1,0 +1,31 @@
+// LIB-KLM Extended Warranty route
+app.post("/lib-klm", async (req, res) => {
+    const { email } = req.body;
+
+    // Security: Only LIB members can request warranty
+    if (!email || !libMembers.includes(email)) {
+        return res.status(403).send("Access denied. LIB membership required.");
+    }
+
+    try {
+        const transporter = nodemailer.createTransport({
+            service: "gmail",
+            auth: {
+                user: "adamaryaan001@gmail.com",
+                pass: "YOUR_APP_PASSWORD" // Use Gmail App Password
+            }
+        });
+
+        await transporter.sendMail({
+            from: `"LIB-KLM Warranty" <adamaryaan001@gmail.com>`,
+            to: "adamaryaan001@gmail.com",
+            subject: "LIB-KLM Extended Warranty Request",
+            text: `LIB member ${email} has requested an Extended Warranty under LIB-KLM.`
+        });
+
+        res.send("LIB-KLM Extended Warranty request sent successfully!");
+    } catch (err) {
+        console.error("Email send error:", err);
+        res.status(500).send("Failed to send LIB-KLM request.");
+    }
+});
