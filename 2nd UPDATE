@@ -1,0 +1,167 @@
+// server.ts
+import express from "express";
+import { spawn } from "child_process";
+import path from "path";
+import os from "os";
+import { WebSocketServer } from "ws";
+import https from "https";
+import nodemailer from "nodemailer";
+
+let HOST = "0.0.0.0";
+let PORT = 5050;
+let isolatedMode = false;
+let terminalProcess: any = null;
+let pyCharmDetected = false;
+let libMembers: string[] = []; // Store LIB member emails
+
+const app = express();
+app.use(express.static(path.join(process.cwd(), "public")));
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+// Detect PyCharm environment
+function detectPyCharm() {
+    const envVars = Object.keys(process.env).join(" ").toLowerCase();
+    if (envVars.includes("pycharm")) {
+        pyCharmDetected = true;
+        console.log("🔹 PyCharm environment detected — enabling IDE-friendly output.");
+    }
+}
+detectPyCharm();
+
+// Get LAN IP
+function getLanIP(): string {
+    const nets = os.networkInterfaces();
+    for (const name of Object.keys(nets)) {
+        for (const net of nets[name]!) {
+            if (net.family === "IPv4" && !net.internal) {
+                return net.address;
+            }
+        }
+    }
+    return "Unknown";
+}
+
+// Get Public IP
+function getPublicIP(): Promise<string> {
+    return new Promise((resolve) => {
+        https.get("https://api.ipify.org", (res) => {
+            let data = "";
+            res.on("data", chunk => data += chunk);
+            res.on("end", () => resolve(data.trim()));
+        }).on("error", () => resolve("Unknown"));
+    });
+}
+
+// Serve UI
+app.get("/", async (req, res) => {
+    const lanIP = getLanIP();
+    const publicIP = await getPublicIP();
+
+    res.send(`
+        <html>
+        <head><title>Linterminal Control</title></head>
+        <body>
+            <h2>Linterminal Server Control</h2>
+            ${pyCharmDetected ? "<p style='color:blue'>PyCharm Mode Active</p>" : ""}
+            <p><b>LAN IP:</b> ${lanIP}:${PORT}</p>
+            <p><b>Public IP:</b> ${publicIP}:${PORT}</p>
+            <button onclick="fetch('/tasKMQ').then(()=>alert('Isolated mode enabled!'))">
+                Enable Isolated Network Mode
+            </button>
+            <button onclick="fetch('/disableIsolated').then(()=>alert('Isolated mode disabled!'))">
+                Disable Isolated Network Mode
+            </button>
+            <button onclick="fetch('/startTerminal').then(()=>alert('Terminal started!'))">
+                Start Terminal
+            </button>
+            <button onclick="fetch('/stopTerminal').then(()=>alert('Terminal stopped!'))">
+                Stop Terminal
+            </button>
+            <button onclick="fetch('/myip').then(res=>res.text()).then(ip=>alert('Your IP: ' + ip))">
+                Show My IP
+            </button>
+            <hr>
+            <h3>LIB Developer Program</h3>
+            <form id="libForm">
+                <input type="email" name="email" placeholder="Enter your email" required>
+                <button type="submit">Join LIB</button>
+            </form>
+            <div id="opslSection" style="display:none;">
+                <hr>
+                <h3>OPSL Multi-Language Playground</h3>
+                <select id="lang">
+                    <option value="bash">Bash</option>
+                    <option value="html">HTML</option>
+                    <option value="css">CSS</option>
+                    <option value="javascript">JavaScript</option>
+                    <option value="java">Java</option>
+                    <option value="typescript">TypeScript</option>
+                    <option value="python">Python</option>
+                </select>
+                <br><br>
+                <textarea id="code" rows="10" cols="50" placeholder="Write your code here..."></textarea>
+                <br>
+                <button onclick="runOPSL()">Run Code</button>
+                <pre id="opslOutput" style="background:#000;color:#0f0;padding:10px;height:200px;overflow:auto;"></pre>
+            </div>
+            <script>
+                document.getElementById("libForm").addEventListener("submit", async (e) => {
+                    e.preventDefault();
+                    const email = e.target.email.value;
+                    const res = await fetch("/lib", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ email })
+                    });
+                    const msg = await res.text();
+                    alert(msg);
+                    if (msg.includes("Thank you")) {
+                        document.getElementById("opslSection").style.display = "block";
+                    }
+                });
+
+                async function runOPSL() {
+                    const lang = document.getElementById("lang").value;
+                    const code = document.getElementById("code").value;
+                    const res = await fetch("/opsl", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ lang, code })
+                    });
+                    const output = await res.text();
+                    document.getElementById("opslOutput").textContent = output;
+                }
+            </script>
+        </body>
+        </html>
+    `);
+});
+
+// LIB Developer Program route
+app.post("/lib", async (req, res) => {
+    const { email } = req.body;
+    if (!email || !email.includes("@")) {
+        return res.status(400).send("Invalid email address.");
+    }
+    libMembers.push(email);
+
+    try {
+        const transporter = nodemailer.createTransport({
+            service: "gmail",
+            auth: {
+                user: "adamaryaan001@gmail.com",
+                pass: "YOUR_APP_PASSWORD" // Use Gmail App Password
+            }
+        });
+
+        await transporter.sendMail({
+            from: `"LIB Program" <adamaryaan001@gmail.com>`,
+            to: "adamaryaan001@gmail.com",
+            subject: "New LIB Developer Program Signup",
+            text: `A user has joined LIB.\nEmail: ${email}`
+        });
+
+        res.send("Thank you for joining LIB!");
+    } catch (err) {
+        console.error("Email send error:",
