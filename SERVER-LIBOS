@@ -1,0 +1,44 @@
+// Special sudo-like start command
+app.get("/iom/istart", (req, res) => {
+    // Security check: only allow if LIB member
+    const authEmail = req.query.email as string;
+    if (!authEmail || !libMembers.includes(authEmail)) {
+        return res.status(403).send("Access denied. LIB membership required.");
+    }
+
+    if (terminalProcess) {
+        return res.send("Terminal already running.");
+    }
+
+    let shell: string;
+    let args: string[];
+
+    if (os.platform() === "win32") {
+        shell = "cmd.exe";
+        args = ["/K"];
+    } else {
+        shell = "bash";
+        args = [];
+    }
+
+    terminalProcess = spawn(shell, args, {
+        cwd: path.resolve(process.cwd()),
+        env: { ...process.env, ISOLATED_MODE: isolatedMode ? "1" : "0" },
+        stdio: ["pipe", "pipe", "pipe"]
+    });
+
+    terminalProcess.stdout.on("data", (data: Buffer) => {
+        broadcast(`[Iom./istart] ${data.toString()}`);
+    });
+
+    terminalProcess.stderr.on("data", (data: Buffer) => {
+        broadcast(`[Iom./istart ERR] ${data.toString()}`);
+    });
+
+    terminalProcess.on("exit", (code: number) => {
+        broadcast(`\n[Iom./istart TERMINAL EXITED] Code: ${code}\n`);
+        terminalProcess = null;
+    });
+
+    res.send("Iom./istart executed — terminal started.");
+});
