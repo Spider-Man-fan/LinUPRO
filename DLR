@@ -1,0 +1,25 @@
+// DLR Developers Licenses and Information
+app.get("/dlr", (req, res) => {
+    const email = req.query.email as string;
+    if (!email || !libMembers.includes(email)) {
+        return res.status(403).send("Access denied. LIB membership required.");
+    }
+
+    const dlrInfo = {
+        licenseName: "RMTS$ Developer License",
+        licenseVersion: "1.0",
+        issuedTo: email,
+        issueDate: new Date().toISOString(),
+        terms: [
+            "You may develop and test using RMTS$ server.",
+            "You may not redistribute without permission.",
+            "You must comply with LIB Developer Program rules."
+        ],
+        developerContact: {
+            name: "Adam Aryaan",
+            email: "adamaryaan001@gmail.com"
+        }
+    };
+
+    res.json(dlrInfo);
+});
