@@ -1,0 +1,112 @@
+import express from "express";
+import { spawn } from "child_process";
+import path from "path";
+import os from "os";
+
+let HOST = "localhost";
+let PORT = 5050;
+let isolatedMode = false;
+let terminalProcess: any = null;
+let pyCharmDetected = false;
+
+const app = express();
+
+// Detect PyCharm environment
+function detectPyCharm() {
+  const envVars = Object.keys(process.env).join(" ").toLowerCase();
+  if (envVars.includes("pycharm")) {
+    pyCharmDetected = true;
+    console.log("🔹 PyCharm environment detected — enabling IDE-friendly output.");
+  }
+}
+detectPyCharm();
+
+// Serve control UI
+app.get("/", (req, res) => {
+  res.send(`
+    <html>
+      <head><title>Linterminal Control</title></head>
+      <body>
+        <h2>Linterminal Server Control</h2>
+        ${pyCharmDetected ? "<p style='color:blue'>PyCharm Mode Active</p>" : ""}
+        <button onclick="fetch('/tasKMQ').then(()=>alert('Isolated mode enabled!'))">
+          Enable Isolated Network Mode
+        </button>
+        <button onclick="fetch('/Mtask').then(()=>alert('Terminal started with IOP restart!'))">
+          Start Mtask IOP Terminal
+        </button>
+        <button onclick="fetch('/logicfnxc').then(()=>alert('Developer Fix Mode enabled!'))">
+          Enable Dev Fix Mode (~logic#fnxc~)
+        </button>
+        <button onclick="fetch('/Qtab').then(()=>alert('Server Test Mode started!'))">
+          Start Qtab Server Test
+        </button>
+        <button onclick="fetch('/SIN').then(r=>r.text().then(data=>alert(data)))">
+          Show System Internal Developer Info (SIN)
+        </button>
+        <button onclick="fetch('/OS').then(r=>r.text().then(data=>alert(data)))">
+          Show OS Support & Requirements (\\OS\\)
+        </button>
+      </body>
+    </html>
+  `);
+});
+
+// tasKMQ endpoint
+app.get("/tasKMQ", (req, res) => {
+  isolatedMode = true;
+  HOST = "127.0.0.2";
+  res.send("Isolated network mode enabled.");
+  if (pyCharmDetected) console.log("[PyCharm] Isolated mode enabled.");
+});
+
+// Mtask endpoint — starts terminal with restart loop
+app.get("/Mtask", (req, res) => {
+  startTerminalWithIOP();
+  res.send("Mtask IOP terminal started.");
+  if (pyCharmDetected) console.log("[PyCharm] Mtask terminal started.");
+});
+
+// Dev Fix Mode (~logic#fnxc~) — starts Bash + TS terminal
+app.get("/logicfnxc", (req, res) => {
+  startDevFixMode();
+  res.send("Developer Fix Mode started with Bash support.");
+  if (pyCharmDetected) console.log("[PyCharm] Dev Fix Mode started.");
+});
+
+// Qtab endpoint — runs server test from C:/Server/test
+app.get("/Qtab", (req, res) => {
+  startQtabServerTest();
+  res.send("Qtab Server Test started.");
+  if (pyCharmDetected) console.log("[PyCharm] Qtab server test started.");
+});
+
+// SIN endpoint — system internal developer info
+app.get("/SIN", (req, res) => {
+  const info = {
+    hostname: os.hostname(),
+    platform: os.platform(),
+    arch: os.arch(),
+    uptime: os.uptime(),
+    memory: {
+      total: os.totalmem(),
+      free: os.freemem()
+    },
+    cpus: os.cpus().map(cpu => cpu.model),
+    env: process.env,
+    activeProcesses: process.pid,
+    currentDir: process.cwd(),
+    serverHost: HOST,
+    serverPort: PORT,
+    isolatedMode,
+    pyCharmDetected
+  };
+  res.send(JSON.stringify(info, null, 2));
+  if (pyCharmDetected) console.log("[PyCharm] SIN info sent.");
+});
+
+// \OS\ endpoint — support & requirements (Windows-focused)
+app.get("/OS", (req, res) => {
+  const requirements = {
+    supportedOS: ["Windows 10+", "Windows 11"],
+    minRAM: "2 GB",
